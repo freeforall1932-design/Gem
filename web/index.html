@@ -1,0 +1,464 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Gifscythe — Batch GIF Optimizer & Converter</title>
+  <meta name="description" content="Batch GIF optimization, resizing, palette dithering, merging, and frame extraction powered by the bundled gifsicle engine." />
+  <meta property="og:title" content="Gifscythe" />
+  <meta property="og:description" content="Batch GIF optimization, resizing, palette dithering, merging, and frame extraction powered by the bundled gifsicle engine." />
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'><rect width='16' height='16' rx='3' fill='%2314b8a6'/><text x='8' y='12' font-size='10' text-anchor='middle' fill='%23081211' font-family='sans-serif' font-weight='700'>G</text></svg>">
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" />
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <header class="topbar">
+    <a href="#tab-input" class="brand" id="brandLink">Gifscythe</a>
+
+    <nav class="tabs" role="tablist" aria-label="Workspace views">
+      <button type="button" role="tab" class="tab active" id="tabBtn-input" data-tab="input" aria-selected="true" aria-controls="panel-input">
+        Input (<span id="tabInputCount">0</span>)
+      </button>
+      <button type="button" role="tab" class="tab" id="tabBtn-actions" data-tab="actions" aria-selected="false" aria-controls="panel-actions">
+        Actions [<span id="tabActionsCount">4/6</span>]
+      </button>
+      <button type="button" role="tab" class="tab" id="tabBtn-output" data-tab="output" aria-selected="false" aria-controls="panel-output">
+        Output
+      </button>
+      <button type="button" role="tab" class="tab" id="tabBtn-status" data-tab="status" aria-selected="false" aria-controls="panel-status">
+        Status
+      </button>
+    </nav>
+
+    <div class="topbar-cta">
+      <button type="button" id="run" class="btn primary" disabled>Convert</button>
+    </div>
+  </header>
+
+  <section class="preset-bar" aria-label="Presets">
+    <div class="preset-controls">
+      <label for="presetSelect" class="preset-label">Presets</label>
+      <select id="presetSelect" aria-label="Optimization preset"></select>
+      <button type="button" id="resetDefaultsBtn" class="btn btn-sm">Reset to 100%</button>
+    </div>
+    <p id="presetSummary" class="preset-summary">Select a ready-to-use profile or tune percentages across all queued files.</p>
+  </section>
+
+  <main class="workspace">
+    <!-- TAB 1: INPUT -->
+    <section id="panel-input" class="tabpanel" role="tabpanel" aria-labelledby="tabBtn-input">
+      <div class="toolbar">
+        <div class="toolbar-group">
+          <input id="file" type="file" accept=".gif,image/gif" multiple hidden />
+          <button type="button" id="pick" class="btn">Add files…</button>
+          <button type="button" id="clearQueue" class="btn" disabled>Clear all</button>
+        </div>
+        <div class="toolbar-group toolbar-filters">
+          <input id="queueFilter" type="search" class="input-search" placeholder="Filter queue…" aria-label="Filter queued files" />
+          <select id="queueSort" aria-label="Sort queue">
+            <option value="order">Sort: Queue order</option>
+            <option value="name">Sort: Name</option>
+            <option value="size-desc">Sort: Largest first</option>
+            <option value="size-asc">Sort: Smallest first</option>
+          </select>
+        </div>
+      </div>
+
+      <div id="drop" class="drop" tabindex="0">
+        <p class="drop-title">Drop GIF files here, or click Add files</p>
+        <p class="drop-sub">Mixed dimensions &amp; color depths work seamlessly with 100%-based Actions. <span id="queueCount" class="queue-meta">0 files queued</span></p>
+      </div>
+
+      <ul id="fileList" class="file-grid" hidden></ul>
+    </section>
+
+    <!-- TAB 2: ACTIONS + PREVIEW -->
+    <section id="panel-actions" class="tabpanel" role="tabpanel" aria-labelledby="tabBtn-actions" hidden>
+      <div class="actions-layout">
+        <div class="cards-column">
+          <div class="section-head">
+            <h2>Action Pipeline</h2>
+            <div class="section-actions">
+              <span class="meta-text" id="actionsCounterText">4 of 6 enabled</span>
+              <button type="button" id="expandAllBtn" class="btn btn-sm">Expand all</button>
+            </div>
+          </div>
+
+          <!-- CARD 1: OPTIMIZE & QUALITY % -->
+          <article class="action-card" data-card="optimize">
+            <header class="card-head">
+              <button type="button" class="card-toggle" aria-expanded="true" data-collapse="optimize">▾</button>
+              <h3>Optimize &amp; Compression</h3>
+              <label class="switch-label">
+                <input type="checkbox" id="cardEn-optimize" checked />
+                <span>Enabled</span>
+              </label>
+              <button type="button" class="icon-btn" data-reset="optimize" title="Reset card">↺</button>
+            </header>
+            <div class="card-body" id="cardBody-optimize">
+              <div class="field-row">
+                <label for="optimize">Lossless optimization</label>
+                <select id="optimize">
+                  <option value="3" selected>Level 3 — Smallest lossless (-O3)</option>
+                  <option value="2">Level 2 — Standard frame optimize (-O2)</option>
+                  <option value="1">Level 1 — Fast optimize (-O)</option>
+                  <option value="0">Level 0 — Off (-O0)</option>
+                </select>
+              </div>
+              <div class="field-row slider-row">
+                <label for="qualityPct">Quality %</label>
+                <div class="triple-control">
+                  <input id="qualityRange" type="range" min="1" max="100" step="1" value="100" aria-label="Quality percentage slider" />
+                  <input id="qualityPct" type="number" min="1" max="100" step="1" value="100" />
+                  <span class="unit">%</span>
+                  <button type="button" class="icon-btn" id="resetQualityBtn" title="Reset quality to 100%">↺</button>
+                </div>
+                <span class="field-hint" id="qualityHint">100% (lossless)</span>
+              </div>
+            </div>
+          </article>
+
+          <!-- CARD 2: RESIZE & RESAMPLING -->
+          <article class="action-card" data-card="resize">
+            <header class="card-head">
+              <button type="button" class="card-toggle" aria-expanded="true" data-collapse="resize">▾</button>
+              <h3>Resize &amp; Resampling</h3>
+              <label class="switch-label">
+                <input type="checkbox" id="cardEn-resize" checked />
+                <span>Enabled</span>
+              </label>
+              <button type="button" class="icon-btn" data-reset="resize" title="Reset card">↺</button>
+            </header>
+            <div class="card-body" id="cardBody-resize">
+              <div class="field-row">
+                <label for="resize">Resize mode</label>
+                <select id="resize">
+                  <option value="scale" selected>Proportional Scale (%)</option>
+                  <option value="fit">Fit inside W×H (px)</option>
+                  <option value="touch">Cover / Touch W×H (px)</option>
+                  <option value="exact">Exact W×H (px)</option>
+                  <option value="width">Fixed Width (px)</option>
+                  <option value="height">Fixed Height (px)</option>
+                </select>
+              </div>
+
+              <div id="scalePctGroup" class="sub-fields">
+                <div class="field-row slider-row">
+                  <label for="scalePctX">Width %</label>
+                  <div class="triple-control">
+                    <input id="scaleRangeX" type="range" min="5" max="200" step="1" value="100" aria-label="Width percentage slider" />
+                    <input id="scalePctX" type="number" min="1" max="400" step="1" value="100" />
+                    <span class="unit">%</span>
+                    <button type="button" class="icon-btn" id="resetScaleBtn" title="Reset resolution to 100%">↺</button>
+                  </div>
+                  <span class="field-hint" id="scaleHint">100% (original size)</span>
+                </div>
+                <div class="field-row" id="scaleYRow" hidden>
+                  <label for="scalePctY">Height %</label>
+                  <div class="triple-control">
+                    <input id="scaleRangeY" type="range" min="5" max="200" step="1" value="100" aria-label="Height percentage slider" />
+                    <input id="scalePctY" type="number" min="1" max="400" step="1" value="100" />
+                    <span class="unit">%</span>
+                  </div>
+                </div>
+                <label class="inline-check">
+                  <input id="scaleLock" type="checkbox" checked />
+                  Lock X / Y resolution % together
+                </label>
+              </div>
+
+              <div id="pixelResizeGroup" class="sub-fields" hidden>
+                <div class="field-pair">
+                  <label id="wRow">Width (px) <input id="w" type="number" min="1" max="16384" placeholder="auto" /></label>
+                  <label id="hRow">Height (px) <input id="h" type="number" min="1" max="16384" placeholder="auto" /></label>
+                </div>
+              </div>
+
+              <div class="field-row">
+                <label for="resizeMethod">Resampling method</label>
+                <select id="resizeMethod">
+                  <option value="lanczos3" selected>Lanczos-3 (sharp detail)</option>
+                  <option value="lanczos2">Lanczos-2 (smooth detail)</option>
+                  <option value="mitchell">Mitchell (balanced curves)</option>
+                  <option value="catrom">Catmull-Rom (crisp edges)</option>
+                  <option value="mix">Mix (area average, default)</option>
+                  <option value="box">Box (nearest / pixel art)</option>
+                  <option value="sample">Point Sample (fastest)</option>
+                </select>
+                <span class="field-hint">Resampling (like XnConvert's Sampling menu) applies whenever dimensions change from 100%.</span>
+              </div>
+            </div>
+          </article>
+
+          <!-- CARD 3: COLORS & DITHERING -->
+          <article class="action-card" data-card="colors">
+            <header class="card-head">
+              <button type="button" class="card-toggle" aria-expanded="true" data-collapse="colors">▾</button>
+              <h3>Colors &amp; Dithering</h3>
+              <label class="switch-label">
+                <input type="checkbox" id="cardEn-colors" checked />
+                <span>Enabled</span>
+              </label>
+              <button type="button" class="icon-btn" data-reset="colors" title="Reset card">↺</button>
+            </header>
+            <div class="card-body" id="cardBody-colors">
+              <div class="field-row slider-row">
+                <label for="colorsPct">Colors %</label>
+                <div class="triple-control">
+                  <input id="colorsRange" type="range" min="1" max="100" step="1" value="100" aria-label="Colors percentage slider" />
+                  <input id="colorsPct" type="number" min="1" max="100" step="1" value="100" />
+                  <span class="unit">%</span>
+                  <button type="button" class="icon-btn" id="resetColorsBtn" title="Reset colors to 100%">↺</button>
+                </div>
+                <span class="field-hint" id="colorsHint">100% (original / up to 256)</span>
+              </div>
+              <div class="field-row">
+                <label for="dither">Color dither</label>
+                <select id="dither">
+                  <option value="none" selected>None (clean flat regions)</option>
+                  <option value="floyd-steinberg">Floyd-Steinberg (smooth gradients)</option>
+                  <option value="o3">Ordered 3×3 Bayer (o3)</option>
+                  <option value="o4">Ordered 4×4 Bayer (o4 — compact)</option>
+                  <option value="o8">Ordered 8×8 Bayer (o8)</option>
+                  <option value="ro64">Random / Halftone 64×64 (ro64)</option>
+                </select>
+                <span class="field-hint">Dither reduces banding during color quantization (when Colors &lt; 100%), distinct from Resize Resampling.</span>
+              </div>
+              <div class="field-pair">
+                <label>Palette method
+                  <select id="colorMethod">
+                    <option value="" selected>Engine default</option>
+                    <option value="diversity">Diversity (2D sharp)</option>
+                    <option value="blend-diversity">Blend-Diversity (smooth)</option>
+                    <option value="median-cut">Median-Cut (balanced)</option>
+                  </select>
+                </label>
+                <label>Gamma space
+                  <select id="gamma">
+                    <option value="" selected>Default</option>
+                    <option value="srgb">sRGB</option>
+                    <option value="oklab">Oklab (perceptual)</option>
+                  </select>
+                </label>
+              </div>
+            </div>
+          </article>
+
+          <!-- CARD 4: GEOMETRY & CROP -->
+          <article class="action-card" data-card="geometry">
+            <header class="card-head">
+              <button type="button" class="card-toggle" aria-expanded="false" data-collapse="geometry">▸</button>
+              <h3>Geometry &amp; Crop</h3>
+              <label class="switch-label">
+                <input type="checkbox" id="cardEn-geometry" />
+                <span>Enabled</span>
+              </label>
+              <button type="button" class="icon-btn" data-reset="geometry" title="Reset card">↺</button>
+            </header>
+            <div class="card-body" id="cardBody-geometry" hidden>
+              <div class="field-pair">
+                <label>Rotate
+                  <select id="rotation">
+                    <option value="none" selected>None</option>
+                    <option value="r90">90° CW</option>
+                    <option value="r180">180°</option>
+                    <option value="r270">270° CW</option>
+                  </select>
+                </label>
+                <label class="inline-check"><input id="flipH" type="checkbox" /> Flip Horizontal</label>
+                <label class="inline-check"><input id="flipV" type="checkbox" /> Flip Vertical</label>
+                <label class="inline-check"><input id="interlace" type="checkbox" /> Interlace</label>
+              </div>
+              <label class="inline-check"><input id="cropOn" type="checkbox" /> Crop frame region (px)</label>
+              <div class="field-pair" id="cropFields" hidden>
+                <label>X <input id="cropX" type="number" min="0" value="0" /></label>
+                <label>Y <input id="cropY" type="number" min="0" value="0" /></label>
+                <label>W <input id="cropW" type="number" min="0" value="0" /></label>
+                <label>H <input id="cropH" type="number" min="0" value="0" /></label>
+              </div>
+            </div>
+          </article>
+
+          <!-- CARD 5: ANIMATION -->
+          <article class="action-card" data-card="animation">
+            <header class="card-head">
+              <button type="button" class="card-toggle" aria-expanded="false" data-collapse="animation">▸</button>
+              <h3>Animation</h3>
+              <label class="switch-label">
+                <input type="checkbox" id="cardEn-animation" checked />
+                <span>Enabled</span>
+              </label>
+              <button type="button" class="icon-btn" data-reset="animation" title="Reset card">↺</button>
+            </header>
+            <div class="card-body" id="cardBody-animation" hidden>
+              <div class="field-pair">
+                <label>Loop
+                  <select id="loop">
+                    <option value="keep" selected>Keep original</option>
+                    <option value="forever">Forever (0)</option>
+                    <option value="once">Play once</option>
+                    <option value="n">N times…</option>
+                  </select>
+                </label>
+                <label id="loopNRow" hidden>Count <input id="loopN" type="number" min="1" max="65535" value="3" /></label>
+              </div>
+              <div class="field-pair">
+                <label class="inline-check"><input id="delayOn" type="checkbox" /> Override delay (1/100 s)</label>
+                <input id="delay" type="number" min="0" value="10" disabled aria-label="Frame delay in 1/100 s" />
+              </div>
+            </div>
+          </article>
+
+          <!-- CARD 6: METADATA -->
+          <article class="action-card" data-card="metadata">
+            <header class="card-head">
+              <button type="button" class="card-toggle" aria-expanded="false" data-collapse="metadata">▸</button>
+              <h3>Metadata</h3>
+              <label class="switch-label">
+                <input type="checkbox" id="cardEn-metadata" />
+                <span>Enabled</span>
+              </label>
+              <button type="button" class="icon-btn" data-reset="metadata" title="Reset card">↺</button>
+            </header>
+            <div class="card-body" id="cardBody-metadata" hidden>
+              <div class="field-pair">
+                <label class="inline-check"><input id="rmComments" type="checkbox" /> Strip comments</label>
+                <label class="inline-check"><input id="rmNames" type="checkbox" /> Strip frame names</label>
+                <label class="inline-check"><input id="rmExtensions" type="checkbox" /> Strip extensions</label>
+              </div>
+            </div>
+          </article>
+        </div>
+
+        <!-- RIGHT COLUMN: XNCONVERT PREVIEW PANE -->
+        <aside class="preview-column" aria-label="Before and After preview">
+          <div class="section-head">
+            <h2>Preview</h2>
+            <div class="segmented" role="group" aria-label="Preview layout">
+              <button type="button" class="seg-btn active" data-preview-view="split">Compare</button>
+              <button type="button" class="seg-btn" data-preview-view="before">Before</button>
+              <button type="button" class="seg-btn" data-preview-view="after">After</button>
+            </div>
+          </div>
+
+          <div class="preview-toolbar">
+            <span id="previewTargetName" class="meta-text">No file queued</span>
+            <button type="button" id="applyPreviewBtn" class="btn btn-sm" disabled>Apply setting preview</button>
+          </div>
+
+          <div id="previewStage" class="preview-stage view-split">
+            <figure id="figBefore" data-empty="Queue a GIF on the Input tab">
+              <figcaption>Before (original)</figcaption>
+              <img id="before" alt="Before GIF preview" referrerPolicy="no-referrer" />
+            </figure>
+            <figure id="figAfter" data-empty="Click Apply setting preview or Convert">
+              <figcaption>After (optimized)</figcaption>
+              <img id="after" alt="After GIF preview" referrerPolicy="no-referrer" />
+            </figure>
+          </div>
+
+          <p id="savings" class="savings"></p>
+
+          <details class="cmd-details">
+            <summary>Generated engine command</summary>
+            <pre id="command">Add a GIF to inspect the exact gifsicle command…</pre>
+          </details>
+        </aside>
+      </div>
+    </section>
+
+    <!-- TAB 3: OUTPUT -->
+    <section id="panel-output" class="tabpanel" role="tabpanel" aria-labelledby="tabBtn-output" hidden>
+      <div class="output-grid">
+        <div class="output-card">
+          <h2>Execution Mode</h2>
+          <div class="field-row">
+            <label for="mode">Processing mode</label>
+            <select id="mode">
+              <option value="batch" selected>Batch — process each file independently</option>
+              <option value="auto">Auto — single file optimize</option>
+              <option value="merge">Merge — combine all inputs into merged.gif</option>
+              <option value="explode">Explode — extract all frames</option>
+            </select>
+          </div>
+          <label class="inline-check" id="explodeByNameRow" hidden>
+            <input id="explodeByName" type="checkbox" />
+            Name frames by GIF frame name (<code>-E</code>)
+          </label>
+          <p class="field-hint">Batch runs one isolated pass per queued file so each file scales using the universal 100% Action settings.</p>
+        </div>
+
+        <div class="output-card">
+          <h2>Filename Template</h2>
+          <div class="field-row">
+            <label for="outputTemplate">Output name pattern (Batch &amp; Auto)</label>
+            <input id="outputTemplate" type="text" value="{Filename}_opt" placeholder="{Filename}_opt" />
+            <div class="token-row">
+              <button type="button" class="btn btn-sm token-btn" data-token="{Filename}">{Filename}</button>
+              <button type="button" class="btn btn-sm token-btn" data-token="{File Index}">{File Index}</button>
+              <button type="button" class="btn btn-sm token-btn" data-token="{File Type}">{File Type}</button>
+            </div>
+            <span class="field-hint" id="templatePreview">Preview: <code>example.gif</code> → <code>example_opt.gif</code></span>
+          </div>
+        </div>
+
+        <div class="output-card">
+          <h2>Version &amp; Engine Parity</h2>
+          <dl class="spec-list">
+            <div><dt>Gifscythe Release</dt><dd id="aboutAppVersion" class="mono">v0.2.0</dd></div>
+            <div><dt>Engine Identity</dt><dd id="aboutEngineVersion" class="mono">LCDF Gifsicle 1.96</dd></div>
+            <div><dt>Surfaces Aligned</dt><dd>Desktop (Windows/Linux Qt + Core), C# Core, Web Studio</dd></div>
+            <div><dt>Documentation</dt><dd><code>web/README.md</code></dd></div>
+          </dl>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 4: STATUS -->
+    <section id="panel-status" class="tabpanel" role="tabpanel" aria-labelledby="tabBtn-status" hidden>
+      <div class="status-head">
+        <div>
+          <h2>Conversion Status</h2>
+          <p id="status" class="status-msg">Queue GIF files on the Input tab and click Convert.</p>
+        </div>
+        <div id="downloadAllWrap" hidden>
+          <button type="button" id="downloadAllBtn" class="btn">Download all outputs</button>
+        </div>
+      </div>
+
+      <div id="progressWrap" class="progress-track" hidden>
+        <div id="progressBar" class="progress-fill" style="width: 0%"></div>
+      </div>
+
+      <div id="outputs" hidden>
+        <p id="resultTotals" class="result-totals"></p>
+        <div class="table-wrap">
+          <table id="resultTable" class="result-table">
+            <thead>
+              <tr>
+                <th>File</th>
+                <th>Before</th>
+                <th>After</th>
+                <th>Change</th>
+                <th>State</th>
+                <th>Detail</th>
+              </tr>
+            </thead>
+            <tbody id="resultBody"></tbody>
+          </table>
+        </div>
+        <h3>Download Files</h3>
+        <ul id="outputList" class="download-list"></ul>
+      </div>
+    </section>
+  </main>
+
+  <footer class="footer">
+    <span>Gifscythe <span id="footerVersion">v0.2.0</span> · Gifsicle 1.96 engine subprocess (never a shell) · See <code>web/README.md</code></span>
+  </footer>
+
+  <script type="module" src="app.js"></script>
+</body>
+</html>

@@ -1,0 +1,10 @@
+* text=auto
+*.sh text eol=lf
+*.bash text eol=lf
+*.cpp text eol=lf
+*.h text eol=lf
+*.c text eol=lf
+*.yml text eol=lf
+*.md text eol=lf
+# N-36: the text-encoded test images must reach every platform byte-exact (GNU base64 -d rejects a CR)
+working_code/gifscythe/tests/fixtures/* text eol=lf

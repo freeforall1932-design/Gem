@@ -1,0 +1,12 @@
+{
+  "name": "gifscythe",
+  "version": "0.2.0",
+  "private": true,
+  "description": "GIF optimization, batch processing, merging, and frame extraction powered by the bundled gifsicle engine.",
+  "scripts": {
+    "dev": "node web/server.mjs 3000",
+    "build": "bash working_code/gifscythe/scripts/build_engine.sh",
+    "start": "node web/server.mjs 3000",
+    "lint": "node --check web/server.mjs && node --check web/app.js && node --check web/command.mjs && node --check web/validate.mjs && node --check web/stem.mjs && node --check web/request-guard.mjs && node --check web/output-verify.mjs && node --check web/rate_limit.mjs && node --check web/run-paths.mjs && node --check web/results.mjs && node --check web/percent.mjs && node --check web/presets.mjs && node --check web/test/results.test.mjs && node --check web/test/percent-presets.test.mjs"
+  }
+}

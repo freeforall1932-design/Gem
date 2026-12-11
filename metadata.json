@@ -1,0 +1,5 @@
+{
+  "name": "Gifscythe",
+  "description": "GIF optimization, batch processing, merging, and frame extraction powered by the bundled gifsicle engine.",
+  "requestFramePermissions": []
+}
